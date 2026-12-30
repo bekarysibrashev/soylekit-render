@@ -1,0 +1,11 @@
+import {build} from 'esbuild'
+import {cpSync,writeFileSync} from 'node:fs'
+import {createElement} from 'react'
+import {renderToString} from 'react-dom/server'
+cpSync('public','dist',{recursive:true})
+cpSync('globals.css','dist/site.css')
+const opts={bundle:true,jsx:'automatic',minify:true}
+await build({...opts,entryPoints:['client.tsx'],outfile:'dist/site.js'})
+await build({...opts,entryPoints:['page.tsx'],platform:'node',packages:'external',format:'esm',outfile:'dist/view.mjs'})
+const {default:Home}=await import('./dist/view.mjs')
+writeFileSync('dist/index.html',`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SoyleKit — ИИ-аналитик звонков для клиник</title><meta name="description" content="Сравните два разбора звонков. Посмотрите, что спросил пациент, как ответил администратор и договорились ли они о записи."><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script></head><body><div id="root">${renderToString(createElement(Home))}</div></body></html>`)
