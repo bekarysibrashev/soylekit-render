@@ -3,6 +3,7 @@ import {useState,useRef,useEffect} from 'react'
 import incoming from './consultation.json'
 import outgoing from './sales.json'
 import mixed from './mixed.json'
+import fx from './fx'
 function Logo(){return <a className="logo" href="#top"><img src="/favicon.svg" alt="" width="36" height="36"/>SoyleKit</a>}
 const sectors=['Недвижимость','Доставка','Клиника · входящий','Клиника · исходящий']
 const cases=[...mixed,incoming,outgoing].map(({dialogue,report:r})=>{
@@ -111,22 +112,26 @@ function Story(){
 export default function Home(){
  const [index,change]=useState(0),[year,toggle]=useState(false)
  useMotion()
+ useEffect(fx,[])
  return <main id="top"><header><Logo/><nav><a href="#demo">Разборы</a><a href="#how">Возможности</a><a href="#price">Тарифы</a></nav><WhatsApp variant="dark">WhatsApp</WhatsApp></header>
  <section className="hero"><div><b className="tag">ИИ-аналитика звонков • Казахстан</b>
  <h1>Звонки команды <em>под контролем</em></h1>
  <p>SoyleKit покажет, почему клиент отказался, кто обещал перезвонить и где менеджер не договорился о следующем шаге.</p>
  <div className="actions"><WhatsApp>Демо в WhatsApp</WhatsApp><a href="#price">От 78 000 ₸ в месяц</a></div>
  </div><Wave/></section>
+ <div className="marquee" aria-hidden="true"><div>{[0,1].map(k=>['Почему отказался клиент?','Кто обещал перезвонить?','Где потерян следующий шаг?','Қазақша + русский'].map(t=><b key={k+t}>{t}</b>))}</div></div>
+ <div className="problem"><h2>{'Клиент позвонил. Спросил цену. Сказал «подумаю». Кто ему перезвонит?'.split(' ').map((w,i)=><span key={i}>{w}</span>)}</h2></div>
  <div className="band"><div><b>Два языка. Один разговор.</b><span>SoyleKit разбирает смешанную казахско-русскую речь.</span></div></div>
  <Story/>
  <section id="demo" className="rise"><b className="tag">Интерактивный отчёт</b><h2>Что решили в конце звонка?</h2><p>Сравните четыре отчёта SoyleKit по учебным стенограммам.</p>
  <div className="tabs">{sectors.map((s,i)=><button key={s} aria-pressed={i===index} onClick={()=>change(i)}>{s}</button>)}</div><Report id={index} key={index}/></section>
  <section id="how" className="rise"><b className="tag">Для компаний с телефонией</b><h2>Что видит руководитель</h2>
  <div className="cards">{features.map(([t,d],i)=><article className="rise" key={t}><small>0{i+1} / 07</small><h3>{t}</h3><p>{d}</p></article>)}</div></section>
- <section id="price" className="rise"><b className="tag">Тарифы для одной компании</b><h2>Сколько звонков в месяц?</h2><div className="tabs">{['Месяц','Год  −10%'].map((s,i)=><button key={s} aria-pressed={year===!!i} onClick={()=>toggle(!!i)}>{s}</button>)}</div>
+ <div className="closing"><section id="price" className="rise"><b className="tag">Тарифы для одной компании</b><h2>Сколько звонков в месяц?</h2><div className="tabs">{['Месяц','Год  −10%'].map((s,i)=><button key={s} aria-pressed={year===!!i} onClick={()=>toggle(!!i)}>{s}</button>)}</div>
  <div className="plans" aria-live="polite">{[78000,133000].map((p,i)=><article key={i}><h3>До {i?'1 000':'500'} звонков в месяц</h3><div key={String(year)} className="money">{year?(i?'1 436 400':'842 400'):(i?'133 000':'78 000')} ₸</div><p>{year?'При оплате за год · '+(i?'119 700':'70 200')+' ₸ в месяц':'При ежемесячной оплате'}</p><WhatsApp topic={'Хочу обсудить SoyleKit на '+(i?'1 000':'500')+' звонков в месяц. '+(year?'Интересует оплата за год со скидкой 10%.':'Интересует ежемесячная оплата.')}>Обсудить в WhatsApp</WhatsApp></article>)}</div>
  <p className="note">Расчёт по количеству звонков. Индивидуальные интеграции и объём свыше 1 000 звонков обсудим отдельно.</p></section>
  <section id="request"><div><h2>Разберём звонок вашей команды?</h2><p>Напишите, какой телефонией вы пользуетесь. Покажем отчёт на учебном примере и обсудим подключение.</p></div>
  <WhatsApp variant="dark">Написать в WhatsApp</WhatsApp></section>
- <footer><Logo/><a href="https://www.instagram.com/soylekit.kz/">Написать в Instagram ↗</a></footer></main>
+ <div className="float"><WhatsApp>Демо в WhatsApp</WhatsApp></div>
+ <footer><Logo/><a href="https://www.instagram.com/soylekit.kz/">Написать в Instagram ↗</a></footer></div></main>
 }

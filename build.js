@@ -1,9 +1,9 @@
 import {build} from 'esbuild'
-import {cpSync,writeFileSync} from 'node:fs'
+import {cpSync,readFileSync,writeFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToString} from 'react-dom/server'
 cpSync('public','dist',{recursive:true})
-cpSync('globals.css','dist/site.css')
+writeFileSync('dist/site.css',readFileSync('globals.css','utf8')+readFileSync('fx.css','utf8'))
 const opts={bundle:true,jsx:'automatic',minify:true}
 await build({...opts,entryPoints:['client.tsx'],outfile:'dist/site.js'})
 await build({...opts,entryPoints:['page.tsx'],platform:'node',packages:'external',format:'esm',outfile:'dist/view.mjs'})
