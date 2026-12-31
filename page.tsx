@@ -1,78 +1,73 @@
-'use client'
-import {useState,useRef,useEffect} from 'react'
+import {useState,useEffect,useRef} from 'react'
+import mixed from './mixed.json'
 import incoming from './consultation.json'
 import outgoing from './sales.json'
-import mixed from './mixed.json'
-function Logo(){return <a className="logo" href="#top"><img src="/favicon.svg" alt="" width="36" height="36"/>SoyleKit</a>}
-const sectors=['Недвижимость','Доставка','Клиника · входящий','Клиника · исходящий']
-const cases=[...mixed,incoming,outgoing].map(({dialogue,report:r})=>{
- const lines=dialogue.split('\n').map(t=>t.replace(/^\[(\d\d:\d\d)\]/,'$1').replace('SPEAKER_00','Администратор').replace('SPEAKER_01','Пациент'))
- const checks='checks' in r?r.checks.map(c=>({label:c.label,status:c.status,evidence:c.explanation,idx:Number(c.source_line_ids[0]?.slice(1)||0)-1})):r.quality_checks.map(c=>({...c,idx:lines.findIndex(l=>c.evidence.includes(l.slice(0,5)))}))
- return {lines,checks,summary:r.summary,score:r.score,next:'next_step' in r?r.next_step:r.next_action,outcome:'outcome' in r?r.outcome:r.call_outcome}
-})
-function Report({id}:{id:number}){
- const {lines,checks,summary,score,next,outcome}=cases[id]
- const [active,set]=useState(id===0?5:id===1?4:0)
- const box=useRef<HTMLDivElement>(null)
- function highlight(i:number){if(i<0||!box.current)return;set(i);box.current.scrollTop=(box.current.children[i] as HTMLElement).offsetTop-45}
- useEffect(()=>highlight(active),[])
- return <div className="report"><div><div className="line"><h3>Разговор</h3><small>{id<2?'KZ + RU':'RU'}</small></div>
- <div className="scroll" ref={box} tabIndex={0}>{lines.map((l,i)=><div className={'chat '+(active===i?'selected':'')} key={i}><small>{l.split(': ').shift()}</small>{l.slice(l.indexOf(': ')+2)}</div>)}</div></div>
- <div><div className="line"><h3>Выводы ИИ</h3><b className="score">{score?score+'/10':'Без балла'}</b></div><p>{summary}</p><div className="action"><small>СЛЕДУЮЩИЙ ШАГ</small>{next}</div>
- {!score&&<p className="note">Часть критериев не подтверждена репликами. Данных для общей оценки недостаточно.</p>}
- <p className="note">Раскройте критерий, чтобы увидеть основание.</p>
- {checks.map((c,i)=><details key={i} onToggle={e=>{if(e.currentTarget.open)highlight(c.idx)}}><summary>{c.label} <span>{c.status}</span></summary><p>{c.evidence}</p>{c.idx>=0&&<blockquote>{lines[c.idx]}</blockquote>}</details>)}</div></div>
-}
-function WhatsApp({children,topic='Хочу посмотреть демо SoyleKit и обсудить подключение телефонии.',variant=''}:{children:React.ReactNode,topic?:string,variant?:string}){
- return <a className={'btn wa '+variant} target="_blank" rel="noopener noreferrer" href={'https://wa.me/77067164849?text='+encodeURIComponent('Здравствуйте! '+topic)}>
- <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 17a9.5 9.5 0 1 1 3.2 3L2 21.5Z" stroke="currentColor" strokeWidth="1.9"/><path fill="currentColor" d="M8 6.8c.5-.1.9 0 1.1.6l1 2c.2.4-.1.8-.8 1.6.9 1.6 1.9 2.5 3.7 3.2l1.2-1.4c.2-.2.5-.2.9 0l2.1 1c.5.3.3 1.6-.2 2.1-1.1 1.3-2.5 1.4-4.9.2C9 14.8 6.6 11.6 6.5 9.4 6.4 8.2 7.3 7 8 6.8Z"/></svg>{children}</a>
-}
-function useFlow(){useEffect(()=>{
- const flow=document.querySelector<HTMLElement>('.flow')!,scenes=Array.from(flow.querySelectorAll<HTMLElement>('.sc')),bar=flow.querySelector<HTMLElement>('.bar i')!
- const calm=matchMedia('(prefers-reduced-motion: reduce), (max-height: 600px)').matches
- const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15})
- document.querySelectorAll('.rv').forEach(e=>io.observe(e))
- if(calm)return ()=>io.disconnect()
- flow.classList.add('live')
- const items=scenes.map(s=>Array.from(s.children) as HTMLElement[])
- let cur=0,f=0,last=0
- const tick=(t:number)=>{
-  const target=Math.max(0,Math.min(1,-flow.getBoundingClientRect().top/(flow.offsetHeight-innerHeight)))
-  const dt=last?Math.min(t-last,50):16;last=t
-  cur+=(target-cur)*(1-Math.exp(-dt/110));const done=Math.abs(target-cur)<.0004;if(done)cur=target
-  bar.style.transform='scaleX('+cur+')'
-  scenes.forEach((s,i)=>{const d=cur*(scenes.length-1)-i,a=Math.abs(d),show=a<.75
-   s.style.visibility=show?'visible':'hidden';if(!show)return
-   const out=Math.max(0,Math.min(1,(a-.18)/.37)),e=out*out*(3-2*out)
-   items[i].forEach((el,k)=>{el.style.opacity=String(1-e);el.style.transform='translate3d('+(-Math.sign(d)*e*(90+k*70))+'px,0,0)'})})
-  f=done?0:requestAnimationFrame(tick);if(done)last=0}
- const go=()=>{f||=requestAnimationFrame(tick)}
- addEventListener('scroll',go,{passive:true});addEventListener('resize',go);go()
- return ()=>{cancelAnimationFrame(f);io.disconnect();flow.classList.remove('live');removeEventListener('scroll',go);removeEventListener('resize',go)}
-},[])}
-const faq=[['Нужно ли менять телефонию?','Подключаем Kcell, также можно загрузить аудио или текст. Для других АТС сначала проверим доступ к записям.'],['Понимает ли казахский?','Да, разбирает казахскую, русскую и смешанную речь. Цитаты остаются на языке оригинала.'],['Можно ли проверить выводы ИИ?','Да. Откройте критерий и увидите реплику, на которой основана оценка.'],['Можно ли задать свои правила?','Да: критерии и их вес, цены, словарь и базу знаний.'],['Кто видит записи?','Доступ руководителя и сотрудников разделён. Срок хранения и скрываемые слова настраиваются.']]
-function Calc(){
- const [profit,set]=useState(40000),need=Math.ceil(78000/profit)
- return <section className="calc rv"><h2>Сколько продаж окупят подписку?</h2><label>Прибыль с одной продажи: <b>{profit.toLocaleString('ru-RU')} ₸</b><input type="range" min={5000} max={300000} step={5000} value={profit} onChange={e=>set(+e.target.value)}/></label><div className="big" key={need}>{need}</div><p>Столько дополнительных продаж в месяц покрывают тариф 78 000 ₸. Это расчёт сценария, а не гарантия роста.</p></section>
-}
+const reports=[...mixed,...[incoming,outgoing].map(({dialogue,report:r})=>({
+ dialogue:dialogue.replaceAll('SPEAKER_00','Администратор').replaceAll('SPEAKER_01','Пациент'),
+ score:r.score*10,summary:r.summary,next_step:r.next_action,
+ checks:r.quality_checks.map(c=>({...c,quote:'',explanation:c.evidence}))
+}))]
 export default function Home(){
- const [index,change]=useState(0),[year,toggle]=useState(false)
- useFlow()
- return <main id="top"><header><Logo/><nav><a href="#demo">Пример</a><a href="#price">Цены</a><a href="#faq">Вопросы</a></nav><WhatsApp variant="dark">WhatsApp</WhatsApp></header>
- <section className="top"><div className="t-l"><h1><span>Вы платите за каждый лид.</span><span><em>А кто проверяет каждый звонок?</em></span></h1><p>SoyleKit разбирает разговоры менеджеров: почему клиент отказался, где сотрудник ошибся и кому нужно перезвонить. Қазақша и русский, даже в одном разговоре.</p><div className="actions"><WhatsApp topic="Хочу получить бесплатный аудит 5 звонков моей компании. Подскажите, как это сделать?">Бесплатный разбор 5 звонков</WhatsApp><a href="#demo">Как это выглядит</a></div><small>От 78 000 ₸ в месяц. Подключается Kcell.</small></div>
- <div className="mock"><div className="m-h"><b>Разбор звонка</b><span>пример</span></div><div className="eq" aria-hidden="true">{Array.from({length:32},(_,i)=><i key={i} style={{animationDelay:-(i*7%13)/10+'s'}}/>)}</div>{[['Клиент','Завтра после шести можно?'],['Риск','Время показа не согласовано'],['Задача','Перезвонить сегодня до обеда']].map(([k,v],i)=><div className="m-r" style={{animationDelay:i*1.4+.4+'s'}} key={k}><span>{k}</span>{v}</div>)}</div></section>
- <div className="flow"><div className="pin"><div className="bar"><i/></div>
- {[['Клиент сказал «дорого»','Как менеджер ответил на возражение?','Отказ из-за цены отмечен отдельно, с цитатой из разговора.'],['Менеджер обещал перезвонить','А кто-то это проконтролировал?','Задача с ответственным и сроком.'],['Клиент хотел купить','Ему предложили следующий шаг?','Видно, договорились ли о визите, оплате или повторном звонке.'],['Сотрудник нарушил скрипт','Где именно он ошибся?','Конкретный критерий и реплика, на которой основана оценка.']].map(([t,q,r])=><div className="sc" key={t}><h2>{t}</h2><p>{q}</p><div className="card"><small>Что вы увидите в SoyleKit</small><b>{r}</b></div></div>)}
- </div></div>
- <section className="lang rv"><h2>Клиенты говорят на двух языках. SoyleKit понимает оба</h2><div className="two"><div className="stag">{['Клиент: Сәлеметсіз бе! У вас рассрочка бар ма?','Менеджер: Иә, конечно, на 12 месяцев.','Клиент: Жақсы, тогда после работы подъеду.'].map(t=><div className="card" key={t}>{t}</div>)}</div><dl className="stag r">{[['Языки','казахский и русский'],['Интерес','рассрочка'],['Намерение','приехать после работы'],['Риск','время не согласовано'],['Что сделать','уточнить время визита']].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></div><small>Иллюстративный пример</small></section>
- <section id="demo" className="rv"><h2>Посмотрите на готовый отчёт</h2><p>Выберите сферу. Это разборы учебных разговоров.</p><div className="tabs">{sectors.map((s,i)=><button key={s} aria-pressed={i===index} onClick={()=>change(i)}>{s}</button>)}</div><Report id={index} key={index}/></section>
- <section className="rv"><h2>Узнаёте свой бизнес?</h2><div className="grid stag">{[['Недвижимость','договорённости о показах'],['Автосалоны','запись на тест-драйв'],['Клиники','запись пациентов'],['Образование','заявки на обучение'],['Интернет-магазины','возражения и заказы'],['Колл-центры','качество обслуживания'],['Строительство','расчёты и повторные контакты'],['Логистика','обращения и проблемы']].map(([k,v])=><div className="card" key={k}><b>{k}</b>{v}</div>)}</div></section>
- <Calc/>
- <section className="rv right"><h2>Ваши записи под контролем</h2><div className="grid stag">{[['Разный доступ','для руководителя и сотрудников'],['Срок хранения','вы настраиваете сами'],['Скрытие слов','по вашему списку перед анализом'],['Проверка выводов','по реплике из разговора']].map(([k,v])=><div className="card" key={k}><b>{k}</b>{v}</div>)}</div></section>
- <section id="price" className="rv right"><h2>Сколько звонков у вас в месяц?</h2><div className="tabs">{['Месяц','Год −10%'].map((s,i)=><button key={s} aria-pressed={year===!!i} onClick={()=>toggle(!!i)}>{s}</button>)}</div>
- <div className="plans">{[78000,133000].map((v,i)=><article key={v}><h3>До {i?'1 000':'500'} звонков в месяц</h3><div className="money">{(year?v*12*.9:v).toLocaleString('ru-RU')} ₸</div><p>{year?'за год':'в месяц'}, {i?133:156} ₸ за звонок при помесячной оплате и полном объёме</p><ul className="inc">{['Казахский и русский','Расшифровка и оценка','Причины отказов','Контроль перезвонов','Аналитика команды','Свои критерии'].map(x=><li key={x}>{x}</li>)}</ul><WhatsApp topic={'Хочу обсудить тариф на '+(i?'1 000':'500')+' звонков, оплата за '+(year?'год':'месяц')+'.'}>Выбрать тариф</WhatsApp></article>)}</div><p>Больше 1 000 звонков или своя интеграция: обсудим отдельно.</p></section>
- <section id="faq" className="rv"><h2>Частые вопросы</h2>{faq.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
- <section id="request" className="rv right"><h2>Бесплатно разберём 5 ваших звонков</h2><p>Покажем ошибки, работу с возражениями и договорённости без следующего шага. Подписку покупать не обязательно. Способ передачи записей согласуем заранее.</p><WhatsApp topic="Хочу получить бесплатный аудит 5 звонков моей компании. Подскажите, как это сделать?">Получить бесплатный аудит</WhatsApp></section>
- <div className="float"><WhatsApp topic="Хочу получить бесплатный аудит 5 звонков моей компании. Подскажите, как это сделать?">Бесплатный аудит</WhatsApp></div>
- <footer><Logo/><a href="https://www.instagram.com/soylekit.kz/">Instagram</a></footer></main>
+ const [kk,K]=useState(false),[id,I]=useState(0),[pic,P]=useState(0),[tier,T]=useState(0),[annual,Y]=useState(false),[profit,F]=useState('30000'),[menu,M]=useState(false)
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{K(location.search.includes('lang=kk'))
+ const ob=new IntersectionObserver(items=>items.forEach(i=>{if(i.isIntersecting){i.target.classList.add('show');ob.unobserve(i.target)}}))
+ document.querySelectorAll('section:not(:first-child)').forEach(el=>ob.observe(el))
+ return ()=>ob.disconnect()},[])
+ useEffect(()=>{document.documentElement.lang=kk?'kk':'ru'},[kk])
+ const t=(r:string,k:string)=>kk?k:r
+ const nav=['demo','cabinet','price','audit'],labels=[t('Примеры','Мысалдар'),t('Кабинет','Кабинет'),t('Тарифы','Тарифтер'),t('Аудит','Талдау')]
+ const screens=[t('Сводка','Шолу'),t('Звонки','Қоңыраулар'),t('Перезвоны','Қайта қоңырау')]
+ const captions=[t('Сколько разговоров проверено и кому нужно перезвонить сегодня.','Қанша әңгіме тексерілді және бүгін кімге қайта қоңырау шалу керек.'),t('Сравните оценки сотрудников и откройте разговор для разбора.','Қызметкерлердің бағаларын салыстырып, әңгімені ашыңыз.'),t('Назначьте ответственного, поставьте срок и запишите результат.','Жауапты адамды тағайындап, мерзімін белгілеп, нәтижесін жазыңыз.')]
+ const r=reports[id], lines=r.dialogue.split('\n'),price=[78000,133000][tier],cost=annual?price*0.9:price
+ const money=(x:number)=>x.toLocaleString('ru-RU')+' ₸'
+ const button=(source:string)=>{
+ const topic=source==='price'?t('Хочу обсудить тариф на ','Тариф туралы білгім келеді. Айына ')+(tier?1000:500)+t(' звонков в месяц. ',' қоңырау. ')+(annual?t('Оплата за год.','Жылдық төлем.'):t('Помесячная оплата.','Ай сайынғы төлем.')):t('Хочу бесплатный разбор 5 звонков. Как безопасно передать записи?','5 қоңырауды тегін талдатқым келеді. Жазбаларды қалай қауіпсіз жіберуге болады?')
+ return <a className="btn" href={'https://wa.me/77067164849?text='+encodeURIComponent(t('Здравствуйте! ','Сәлеметсіз бе! ')+topic)} target="_blank" rel="noopener noreferrer" onClick={()=>{window.dispatchEvent(new CustomEvent('whatsapp_click',{detail:{source,lang:kk?'kk':'ru'}}));navigator.sendBeacon?.('https://soylekit.onrender.com/click/'+source)}}>{source==='price'?t('Обсудить тариф','Тарифті талқылау'):t('Разобрать 5 звонков бесплатно','5 қоңырауды тегін талдау')} ↗</a>}
+ const tabs=(a:string[],v:number,set:(i:number)=>void)=><div className="tabs">{a.map((x,i)=><button key={x} aria-pressed={v===i} onClick={()=>set(i)}>{x}</button>)}</div>
+ return <><header><div><a className="logo" href="#top"><img src="/favicon.svg" width="34" alt=""/>SoyleKit</a>
+ <nav className={menu?'open':''}>{nav.map((x,i)=><a key={x} href={'#'+x} onClick={()=>M(false)}>{labels[i]}</a>)}</nav>
+ <button onClick={()=>{K(!kk);history.replaceState(null,'',location.pathname+(kk?'':'?lang=kk')+location.hash)}}>{kk?'Русский':'Қазақша'}</button>
+ <button className="burger" aria-expanded={menu} onClick={()=>M(!menu)}>{menu?'×':t('Меню','Мәзір')}</button></div></header>
+ <main id="top">
+ <section className="hero grid"><div><small>{t('ИИ-аналитика звонков  /  Казахстан','Қоңырауларды ЖИ арқылы талдау  /  Қазақстан')}</small>
+ <h1>{t('Где вы теряете клиентов','Клиенттен қай жерде айырылып жүрсіз')}<em>{t(' в звонках?','?')}</em></h1>
+ <p>{t('SoyleKit покажет, кто не отработал отказ, кому обещали перезвонить и что исправить в следующем разговоре.','SoyleKit клиенттің қарсылығына кім жауап бермегенін, кімге қайта қоңырау шалу керегін және нені жақсартуға болатынын көрсетеді.')}</p>
+ {button('hero')}<aside>WhatsApp · {t('без регистрации','тіркелусіз')}</aside></div>
+ <a href="#demo" className="sample"><strong>ҚАЗ + РУС</strong> <span>{t('Один разговор','Бір әңгіме')}</span>
+ <div className="wave">{Array.from({length:46},(_,i)=><i key={i} style={{height:10+Math.abs(Math.sin(i*.49)*Math.cos(i/9))*56,animationDelay:-i*.13+'s'}}/>)}</div>
+ <blockquote>«Бүгін үлгермеймін. Завтра после шести можно?»</blockquote>
+ <article><b>82<small>/100</small></b>{t('Уточнить время показа и перезвонить сегодня до обеда.','Көрсетілім уақытын нақтылап, бүгін түске дейін хабарласу.')}</article>
+ {t('Открыть учебный отчёт','Оқу есебін ашу')} ↓</a></section>
+ <section id="demo"><small>01 / {t('Примеры анализа','Талдау мысалдары')}</small><h2>{t('Два языка. Один разговор.','Екі тіл. Бір әңгіме.')}</h2>
+ <p>{t('Клиент переходит с казахского на русский прямо в разговоре. В отчёте видно, о чём договорились.','Клиент әңгіме кезінде қазақ тілінен орыс тіліне ауысады. Есепте тараптардың келісімі көрінеді.')}</p>
+ {tabs([t('Недвижимость','Жылжымайтын мүлік'),t('Доставка','Жеткізу'),t('Клиника · входящий','Клиника · кіріс'),t('Клиника · исходящий','Клиника · шығыс')],id,I)}
+ <div className="grid panel" key={id}><div><strong>{t('Фрагмент разговора','Әңгіме үзіндісі')}</strong>
+ {id===0&&<><audio controls preload="none" src="/demo.mp3"/><aside>{t('ИИ-озвучка учебного диалога','Оқу диалогын ЖИ дыбыстаған')}</aside></>}
+ {lines.slice(id<2?2:0,id<2?5:3).map(l=><div className="line" key={l}>{l}</div>)}
+ <details><summary>{t('Вся расшифровка','Толық мәтін')}</summary>{lines.map((l,i)=><p key={i}>{l}</p>)}</details></div>
+ <div><b>{r.score}<small>/100</small></b><p>{r.summary}</p><strong>{t('Следующий шаг','Келесі қадам')}</strong><p>{r.next_step}</p>
+ {r.checks.slice(2,3).map(c=><article key={c.label}>{c.explanation}</article>)}
+ <details><summary>{t('Все критерии оценки','Барлық бағалау өлшемдері')}</summary>{r.checks.map(c=><p key={c.label}><strong>{c.label} · {c.status}</strong><br/>{c.explanation} {c.quote&&'«'+c.quote+'»'}</p>)}</details></div></div>
+ <aside>{t('Аналитик проверил учебные диалоги. Первые два отчёта построены по тексту, не по аудио. Оценки приведены к шкале 0–100.','Оқу диалогтарын жүйе талдады. Алғашқы екі есеп аудиоға емес, мәтінге негізделген. Бағалар 0–100 шкаласына келтірілді. Есептер түпнұсқа тілінде.')}</aside></section>
+ <section id="cabinet" className="grid"><div><small>02 / {t('Кабинет руководителя','Басшы кабинеті')}</small><h2>{t('Кому перезвонить сегодня?','Бүгін кімге хабарласу керек?')}</h2>{tabs(screens,pic,P)}<p>{captions[pic]}</p><aside>{t('Скриншоты рабочего кабинета с учебными данными','Оқу деректері бар кабинет скриншоттары')}</aside></div>
+ <button className="shot" onClick={()=>dialog.current?.showModal()}><img key={pic} src={'/screen'+pic+'.jpg'} alt={screens[pic]}/>{t('Увеличить','Үлкейту')} ⤢</button>
+ <dialog ref={dialog}><button onClick={()=>dialog.current?.close()}>{t('Закрыть','Жабу')} ×</button><div><img src={'/screen'+pic+'.jpg'} alt={screens[pic]}/></div></dialog></section>
+<section id="price"><small>03 / {t('Стоимость','Бағасы')}</small><h2>{t('Сколько продаж покроют тариф?','Тарифті өтеу үшін қанша сату керек?')}</h2>
+ <div className="panel grid"><div>{tabs([t('Ежемесячно','Ай сайын'),t('За год −10%','Жылына −10%')],+annual,i=>Y(!!i))}
+ {[78000,133000].map((v,i)=><button className="plan" aria-pressed={i===tier} key={i} onClick={()=>T(i)}>{i?1000:500} {t('звонков','қоңырау')} <strong>{money(annual?v*.9:v)} / {t('мес','ай')}</strong></button>)}
+ {annual&&<p>{t('За год одним платежом ','Жылдық бір төлем ')}{money(cost*12)}</p>}
+ <p>{t('В обоих тарифах','Екі тарифте де')}</p>
+ <ul>{(kk?['Әңгіме мәтіні','Сапа бағасы','Бас тарту себептері','Қайта қоңырау бақылауы','Топ бойынша шолу','Жеке бағалау өлшемдері']:['Расшифровка','Оценка качества','Причины отказов','Контроль перезвонов','Сводка по команде','Ваши критерии оценки']).map(x=><li key={x}>{x}</li>)}</ul>
+ </div><div><label>{t('Прибыль с одной продажи, ₸','Бір сатудан түсетін пайда, ₸')}<input inputMode="numeric" value={profit} onChange={e=>F(e.target.value.replace(/\D/g,'').slice(0,10))}/></label>
+ <b key={cost+profit} aria-live="polite">{+profit?Math.ceil(cost/+profit):'—'}</b><p>{t('дополнительных продаж в месяц для покрытия подписки','жазылымды өтеу үшін айына қажет қосымша сатылым саны')}</p>
+ <aside>{t('Пример расчёта. Введите свою прибыль после переменных затрат. Рост продаж не гарантирован.','Есеп мысалы. Айнымалы шығындардан кейінгі пайдаңызды енгізіңіз. Сатылым өсіміне кепілдік берілмейді.')}</aside>{button('price')}</div></div></section>
+ <section id="audit" className="grid"><div><small>04 / {t('Бесплатный аудит','Тегін талдау')}</small>
+ <h2>{t('Что покажут ваши 5 звонков?','5 қоңырауыңыз нені көрсетеді?')}</h2>
+ <p>{t('Напишите, чем занимаетесь и какой телефонией пользуетесь. Согласуем передачу записей, разберём пять разговоров и покажем, что улучшить.','Қызмет саласы мен телефония жүйесін жазыңыз. Жазбаларды беру жолын келісіп, бес әңгімені талдаймыз және нені жақсартуға болатынын көрсетеміз.')}</p>{button('audit')}</div>
+ <div><details open><summary>{t('Подойдёт ли моей компании?','Компанияма жарай ма?')}</summary><p>{t('Для продаж, записи на услуги и поддержки. В недвижимости проверим, назначен ли показ, в клинике — предложено ли время, в доставке — решена ли проблема. Совместимость с вашей телефонией уточним до подключения.','Сату, қызметке жазылу және қолдау бөлімдеріне арналған. Пәтерді көрсету уақыты келісілді ме, клиникада уақыт ұсынылды ма, жеткізу мәселесі шешілді ме — тексереміз. Телефониямен үйлесімділікті алдын ала анықтаймыз.')}</p></details>
+ <details><summary>{t('Как передать записи?','Жазбаларды қалай беруге болады?')}</summary><p>{t('В первом сообщении не отправляйте записи и данные клиентов. Сначала согласуем доступ, способ передачи, обработку, сроки хранения и удаление. Подготовьте обезличенные примеры, которыми вправе делиться.','Алғашқы хабарламаға жазбалар мен клиент деректерін қоспаңыз. Алдымен қолжетімділікті, жіберу жолын, өңдеу, сақтау және жою шарттарын келісеміз. Беруге құқығыңыз бар, жеке деректері жойылған мысалдарды дайындаңыз.')}</p></details>
+ <details><summary>{t('Кто ответит в WhatsApp?','WhatsApp-та кім жауап береді?')}</summary><p>Бекарыс Ибрашев · SoyleKit · Астана<br/>+7 706 716 48 49</p></details>
+ <aside>{t('При переходе сайт фиксирует нажатие кнопки. Сообщение вы отправляете сами в WhatsApp.','Сайт батырманы басуды тіркейді. Хабарламаны WhatsApp-та өзіңіз жібересіз.')}</aside></div></section></main>
+ <footer>SoyleKit · Астана <a href="https://instagram.com/soylekit.kz">@soylekit.kz ↗</a></footer></>
 }
